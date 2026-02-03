@@ -1,0 +1,169 @@
+@page "/events/{EventId:int}"
+@using EventEaseApp.Models
+@using EventEaseApp.Services
+@inject IEventService EventService
+@inject IUserSessionService UserSession
+@inject NavigationManager NavigationManager
+@rendermode InteractiveServer
+
+<PageTitle>@(eventItem?.Name ?? "Event Details") - EventEase</PageTitle>
+
+<div class="details-page">
+    @if (eventItem == null)
+    {
+        <div class="loading-container">
+            <div class="loading-spinner"></div>
+            <p>Loading event details...</p>
+        </div>
+    }
+    else
+    {
+        <div class="details-hero"
+            style="background-image: linear-gradient(135deg, rgba(99, 102, 241, 0.9), rgba(168, 85, 247, 0.9)), url('@eventItem.ImageUrl');">
+            <button class="back-btn" @onclick="GoBack">
+                <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none"
+                    stroke="currentColor" stroke-width="2">
+                    <line x1="19" y1="12" x2="5" y2="12"></line>
+                    <polyline points="12 19 5 12 12 5"></polyline>
+                </svg>
+                Back to Events
+            </button>
+            <div class="hero-content">
+                <span class="event-category-badge">@eventItem.Category</span>
+                <h1>@eventItem.Name</h1>
+            </div>
+        </div>
+
+        <div class="details-content">
+            <div class="details-main">
+                <section class="event-info-section">
+                    <h2>About This Event</h2>
+                    <p>@eventItem.Description</p>
+                </section>
+
+                <section class="event-info-section">
+                    <h2>Event Details</h2>
+                    <div class="info-grid">
+                        <div class="info-item">
+                            <div class="info-icon">
+                                <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24"
+                                    fill="none" stroke="currentColor" stroke-width="2">
+                                    <rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect>
+                                    <line x1="16" y1="2" x2="16" y2="6"></line>
+                                    <line x1="8" y1="2" x2="8" y2="6"></line>
+                                    <line x1="3" y1="10" x2="21" y2="10"></line>
+                                </svg>
+                            </div>
+                            <div class="info-content">
+                                <span class="info-label">Date & Time</span>
+                                <span class="info-value">@eventItem.Date.ToString("dddd, MMMM dd, yyyy")</span>
+                                <span class="info-value secondary">@eventItem.Date.ToString("h:mm tt")</span>
+                            </div>
+                        </div>
+                        <div class="info-item">
+                            <div class="info-icon">
+                                <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24"
+                                    fill="none" stroke="currentColor" stroke-width="2">
+                                    <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"></path>
+                                    <circle cx="12" cy="10" r="3"></circle>
+                                </svg>
+                            </div>
+                            <div class="info-content">
+                                <span class="info-label">Location</span>
+                                <span class="info-value">@eventItem.Location</span>
+                            </div>
+                        </div>
+                        <div class="info-item">
+                            <div class="info-icon">
+                                <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24"
+                                    fill="none" stroke="currentColor" stroke-width="2">
+                                    <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path>
+                                    <circle cx="9" cy="7" r="4"></circle>
+                                    <path d="M23 21v-2a4 4 0 0 0-3-3.87"></path>
+                                    <path d="M16 3.13a4 4 0 0 1 0 7.75"></path>
+                                </svg>
+                            </div>
+                            <div class="info-content">
+                                <span class="info-label">Capacity</span>
+                                <span class="info-value">@eventItem.CurrentAttendees / @eventItem.MaxAttendees
+                                    attendees</span>
+                                <div class="capacity-bar">
+                                    <div class="capacity-fill" style="width: @GetAttendeePercentage()%"></div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </section>
+            </div>
+
+            <aside class="details-sidebar">
+                <div class="registration-card">
+                    @if (IsRegistered)
+                    {
+                        <div class="registered-badge">
+                            <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none"
+                                stroke="currentColor" stroke-width="2">
+                                <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path>
+                                <polyline points="22 4 12 14.01 9 11.01"></polyline>
+                            </svg>
+                            <span>You're Registered!</span>
+                        </div>
+                        <p class="registered-message">We look forward to seeing you there.</p>
+                        <button class="secondary-btn" @onclick="GoToMyRegistrations">View My Registrations</button>
+                    }
+                    else
+                    {
+                        <h3>Ready to Join?</h3>
+                        @if (IsFull)
+                        {
+                            <p class="sold-out-message">This event is sold out!</p>
+                            <button class="register-btn disabled" disabled>Sold Out</button>
+                        }
+                        else
+                        {
+                            <p>@SpotsRemaining spots remaining</p>
+                            <button class="register-btn" @onclick="NavigateToRegistration">Register Now</button>
+                        }
+                    }
+                </div>
+            </aside>
+        </div>
+    }
+</div>
+
+@code {
+    [Parameter]
+    public int EventId { get; set; }
+
+    private Event? eventItem;
+
+    private bool IsFull => eventItem?.CurrentAttendees >= eventItem?.MaxAttendees;
+    private int SpotsRemaining => (eventItem?.MaxAttendees ?? 0) - (eventItem?.CurrentAttendees ?? 0);
+    private bool IsRegistered => eventItem != null && UserSession.IsRegisteredForEvent(eventItem.Id);
+
+    protected override async Task OnInitializedAsync()
+    {
+        eventItem = await EventService.GetEventByIdAsync(EventId);
+    }
+
+    private double GetAttendeePercentage()
+    {
+        if (eventItem?.MaxAttendees == 0) return 0;
+        return (double)(eventItem?.CurrentAttendees ?? 0) / (eventItem?.MaxAttendees ?? 1) * 100;
+    }
+
+    private void GoBack()
+    {
+        NavigationManager.NavigateTo("/events");
+    }
+
+    private void NavigateToRegistration()
+    {
+        NavigationManager.NavigateTo($"/events/{EventId}/register");
+    }
+
+    private void GoToMyRegistrations()
+    {
+        NavigationManager.NavigateTo("/my-registrations");
+    }
+}

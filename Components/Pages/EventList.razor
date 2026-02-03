@@ -1,0 +1,53 @@
+@page "/"
+@page "/events"
+@using EventEaseApp.Models
+@using EventEaseApp.Services
+@inject IEventService EventService
+@inject NavigationManager NavigationManager
+@rendermode InteractiveServer
+
+<PageTitle>Browse Events - EventEase</PageTitle>
+
+<div class="events-page">
+    <header class="page-header">
+        <h1>Discover Events</h1>
+        <p>Find and register for amazing events happening near you</p>
+    </header>
+
+    @if (events == null)
+    {
+        <div class="loading-container">
+            <div class="loading-spinner"></div>
+            <p>Loading events...</p>
+        </div>
+    }
+    else if (!events.Any())
+    {
+        <div class="empty-state">
+            <p>No events available at the moment. Check back soon!</p>
+        </div>
+    }
+    else
+    {
+        <div class="events-grid">
+            @foreach (var eventItem in events)
+            {
+                <EventCard Event="eventItem" OnViewDetails="NavigateToDetails" />
+            }
+        </div>
+    }
+</div>
+
+@code {
+    private List<Event>? events;
+
+    protected override async Task OnInitializedAsync()
+    {
+        events = await EventService.GetAllEventsAsync();
+    }
+
+    private void NavigateToDetails(int eventId)
+    {
+        NavigationManager.NavigateTo($"/events/{eventId}");
+    }
+}

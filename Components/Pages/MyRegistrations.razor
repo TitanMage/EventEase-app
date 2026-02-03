@@ -1,0 +1,104 @@
+@page "/my-registrations"
+@using EventEaseApp.Models
+@using EventEaseApp.Services
+@inject IUserSessionService UserSession
+@inject IEventService EventService
+@inject NavigationManager NavigationManager
+@rendermode InteractiveServer
+
+<PageTitle>My Registrations - EventEase</PageTitle>
+
+<div class="my-registrations-page">
+    <div class="page-header">
+        <h1>My Registrations</h1>
+        <p class="session-id">Session: @UserSession.SessionId</p>
+    </div>
+
+    @if (!registrations.Any())
+    {
+        <div class="empty-state">
+            <svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 24 24" fill="none"
+                stroke="currentColor" stroke-width="1.5">
+                <rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect>
+                <line x1="16" y1="2" x2="16" y2="6"></line>
+                <line x1="8" y1="2" x2="8" y2="6"></line>
+                <line x1="3" y1="10" x2="21" y2="10"></line>
+            </svg>
+            <h2>No Registrations Yet</h2>
+            <p>You haven't registered for any events in this session.</p>
+            <button class="primary-btn" @onclick="GoToEvents">Browse Events</button>
+        </div>
+    }
+    else
+    {
+        <div class="registrations-list">
+            @foreach (var reg in registrations)
+            {
+                var eventItem = events.FirstOrDefault(e => e.Id == reg.EventId);
+                if (eventItem != null)
+                {
+                    <div class="registration-item" @onclick="() => GoToEvent(eventItem.Id)">
+                        <div class="event-image" style="background-image: url('@eventItem.ImageUrl')"></div>
+                        <div class="registration-info">
+                            <span class="category-badge">@eventItem.Category</span>
+                            <h3>@eventItem.Name</h3>
+                            <div class="event-meta">
+                                <span class="event-date">
+                                    <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24"
+                                        fill="none" stroke="currentColor" stroke-width="2">
+                                        <rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect>
+                                        <line x1="16" y1="2" x2="16" y2="6"></line>
+                                        <line x1="8" y1="2" x2="8" y2="6"></line>
+                                        <line x1="3" y1="10" x2="21" y2="10"></line>
+                                    </svg>
+                                    @eventItem.Date.ToString("MMM dd, yyyy")
+                                </span>
+                                <span class="event-location">
+                                    <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24"
+                                        fill="none" stroke="currentColor" stroke-width="2">
+                                        <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"></path>
+                                        <circle cx="12" cy="10" r="3"></circle>
+                                    </svg>
+                                    @eventItem.Location
+                                </span>
+                            </div>
+                            <div class="registration-details">
+                                <p><strong>Registered as:</strong> @reg.Name</p>
+                                <p><strong>Email:</strong> @reg.Email</p>
+                                <p class="registration-date">Registered on @reg.RegistrationDate.ToString("MMM dd, yyyy 'at' h:mm tt")</p>
+                            </div>
+                        </div>
+                        <div class="registered-indicator">
+                            <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24"
+                                fill="none" stroke="currentColor" stroke-width="2">
+                                <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path>
+                                <polyline points="22 4 12 14.01 9 11.01"></polyline>
+                            </svg>
+                        </div>
+                    </div>
+                }
+            }
+        </div>
+    }
+</div>
+
+@code {
+    private IReadOnlyList<Registration> registrations = Array.Empty<Registration>();
+    private List<Event> events = new();
+
+    protected override async Task OnInitializedAsync()
+    {
+        registrations = UserSession.GetRegistrations();
+        events = await EventService.GetAllEventsAsync();
+    }
+
+    private void GoToEvents()
+    {
+        NavigationManager.NavigateTo("/events");
+    }
+
+    private void GoToEvent(int eventId)
+    {
+        NavigationManager.NavigateTo($"/events/{eventId}");
+    }
+}

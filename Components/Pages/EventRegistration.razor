@@ -1,0 +1,178 @@
+@page "/events/{EventId:int}/register"
+@using EventEaseApp.Models
+@using EventEaseApp.Services
+@inject IEventService EventService
+@inject IUserSessionService UserSession
+@inject NavigationManager NavigationManager
+@rendermode InteractiveServer
+
+<PageTitle>Register - EventEase</PageTitle>
+
+<div class="registration-page">
+    @if (eventItem == null)
+    {
+        <div class="loading-container">
+            <div class="loading-spinner"></div>
+            <p>Loading...</p>
+        </div>
+    }
+    else if (registrationComplete)
+    {
+        <div class="success-container">
+            <div class="success-icon">
+                <svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 24 24" fill="none"
+                    stroke="currentColor" stroke-width="2">
+                    <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path>
+                    <polyline points="22 4 12 14.01 9 11.01"></polyline>
+                </svg>
+            </div>
+            <h1>Registration Successful!</h1>
+            <p>You're registered for <strong>@eventItem.Name</strong></p>
+            <p class="confirmation-details">A confirmation email will be sent to <strong>@registration.Email</strong></p>
+            <div class="success-actions">
+                <button class="primary-btn" @onclick="GoToEventDetails">View Event</button>
+                <button class="secondary-btn" @onclick="GoToEvents">Browse More Events</button>
+            </div>
+        </div>
+    }
+    else
+    {
+        <button class="back-btn" @onclick="GoToEventDetails">
+            <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none"
+                stroke="currentColor" stroke-width="2">
+                <line x1="19" y1="12" x2="5" y2="12"></line>
+                <polyline points="12 19 5 12 12 5"></polyline>
+            </svg>
+            Back to Event
+        </button>
+
+        <div class="registration-container">
+            <div class="event-summary">
+                <img src="@eventItem.ImageUrl" alt="@eventItem.Name" />
+                <div class="event-summary-info">
+                    <span class="category-badge">@eventItem.Category</span>
+                    <h2>@eventItem.Name</h2>
+                    <p class="event-date">@eventItem.Date.ToString("dddd, MMMM dd, yyyy") at @eventItem.Date.ToString("h:mm  tt")</p>
+                    <p class="event-location">@eventItem.Location</p>
+                </div>
+            </div>
+
+            <div class="registration-form-container">
+                <h1>Complete Your Registration</h1>
+                <p class="form-subtitle">Fill in your details to secure your spot</p>
+
+                <EditForm Model="registration" OnValidSubmit="HandleSubmit" class="registration-form">
+                    <DataAnnotationsValidator />
+
+                    <div class="form-group">
+                        <label for="name">Full Name</label>
+                        <InputText id="name" @bind-Value="registration.Name" placeholder="Enter your full name" />
+                        <ValidationMessage For="@(() => registration.Name)" />
+                    </div>
+
+                    <div class="form-group">
+                        <label for="email">Email Address</label>
+                        <InputText id="email" @bind-Value="registration.Email" placeholder="Enter your email" />
+                        <ValidationMessage For="@(() => registration.Email)" />
+                    </div>
+
+                    <div class="form-group">
+                        <label for="phone">Phone Number (Optional)</label>
+                        <InputText id="phone" @bind-Value="registration.PhoneNumber"
+                            placeholder="Enter your phone number" />
+                    </div>
+
+                    @if (!string.IsNullOrEmpty(errorMessage))
+                    {
+                        <div class="error-message">
+                            <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none"
+                                stroke="currentColor" stroke-width="2">
+                                <circle cx="12" cy="12" r="10"></circle>
+                                <line x1="12" y1="8" x2="12" y2="12"></line>
+                                <line x1="12" y1="16" x2="12.01" y2="16"></line>
+                            </svg>
+                            @errorMessage
+                        </div>
+                    }
+
+                    <button type="submit" class="submit-btn" disabled="@isSubmitting">
+                        @if (isSubmitting)
+                        {
+                            <span class="btn-spinner"></span>
+                            <span>Registering...</span>
+                        }
+                        else
+                        {
+                            <span>Complete Registration</span>
+                        }
+                    </button>
+                </EditForm>
+            </div>
+        </div>
+    }
+</div>
+
+@code {
+    [Parameter]
+    public int EventId { get; set; }
+
+    private Event? eventItem;
+    private Registration registration = new();
+    private bool registrationComplete = false;
+    private bool isSubmitting = false;
+    private string? errorMessage;
+
+    protected override async Task OnInitializedAsync()
+    {
+        eventItem = await EventService.GetEventByIdAsync(EventId);
+        if (eventItem != null)
+        {
+            // Redirect if already registered for this event
+            if (UserSession.IsRegisteredForEvent(EventId))
+            {
+                NavigationManager.NavigateTo($"/events/{EventId}");
+                return;
+            }
+            registration.EventId = eventItem.Id;
+        }
+    }
+
+    private async Task HandleSubmit()
+    {
+        isSubmitting = true;
+        errorMessage = null;
+
+        try
+        {
+            var success = await EventService.RegisterForEventAsync(registration);
+            if (success)
+            {
+                // Track registration in session
+                UserSession.AddRegistration(registration);
+                registrationComplete = true;
+            }
+            else
+            {
+                errorMessage = "Registration failed. The event may be full or no longer available.";
+            }
+        }
+        catch (Exception)
+        {
+            errorMessage = "An error occurred. Please try again.";
+        }
+        finally
+        {
+            isSubmitting = false;
+        }
+    }
+
+    private void GoToEventDetails()
+    {
+        NavigationManager.NavigateTo($"/events/{EventId}");
+    }
+
+    private void GoToEvents()
+    {
+        NavigationManager.NavigateTo("/events");
+    }
+}
